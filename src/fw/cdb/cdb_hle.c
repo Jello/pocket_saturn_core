@@ -2114,9 +2114,23 @@ static void Drive_Run(int32_t clocks)
 	break;
 
     case DRIVEPHASE_PLAY:
+	// The periodic check below the loop (play end met, buffer full: pause) comes between two sectors, as in
+	// Mednafen, whose scheduler runs each event at its time: it is due 17712 clocks after a sector, the next sector
+	// a sector period after it (5.1 ms later at 2x, 1.8 ms at 4x, 98 us at 8x). This loop runs when the main loop
+	// gets to it, so a pass that comes late would take the next sector first: a sector past the play end, or into
+	// a full buffer's last slot, which the real drive never delivers. A due check goes first.
+	if(PeriodicIdleCounter <= 0)
+	 goto DriveWait;
 	// (the drive waits here for the sector being read to arrive)
 	if(SecPreBuf_In > 0 && !SecPreReady())
+	{
+	 // CD_SRC_FW: the APF source is late. The drive's time stops until the sector comes (the disc turns slower):
+	 // the wait is not a debt, which would deliver the next sectors back to back, faster than the drive's rate,
+	 // with no periodic check (play end) between them.
+	 if(DriveCounter < 0)
+	  DriveCounter = 0;
 	 goto DriveWait;
+	}
 	if(SecPreBuf_In > 0)
 	{
 	 if(ScanMode >= 0)
