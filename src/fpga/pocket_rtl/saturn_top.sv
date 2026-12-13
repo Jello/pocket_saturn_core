@@ -55,6 +55,10 @@ module saturn_top #(
 	input  wire [15:0] cont1_key,
 	input  wire [15:0] cont2_key,          // APF controller 2 (a second Dock controller): the pad on port 2
 	input  wire        cont2_on,           // ... connected (clk_74a, quasi-static)
+	input  wire [15:0] cont3_key,          // controllers 3, 4: players 3, 4 on the multitap (Core Settings Multitap)
+	input  wire        cont3_on,
+	input  wire [15:0] cont4_key,
+	input  wire        cont4_on,
 
 	// PSRAM 0 (cram0)
 	output wire [21:16] cram0_a,
@@ -146,7 +150,7 @@ module saturn_top #(
 	wire [ 3:0] area_code;
 	wire [ 3:0] disc_area;                 // clk_sys: the disc's area code from the CD source (cd_src_b)
 	wire        disc_area_wr;
-	wire        set_fast, set_blur, set_bob, set_dz;
+	wire        set_fast, set_blur, set_bob, set_dz, set_mtap;
 	wire [ 1:0] set_padmap;
 	wire [64:0] RTC;
 `ifdef A6_DBG
@@ -170,7 +174,7 @@ module saturn_top #(
 		.clk_74a(clk_74a), .bridge_addr(bridge_addr), .bridge_wr(bridge_wr), .bridge_wr_data(bridge_wr_data),
 		.rtc_valid(rtc_valid), .rtc_date_bcd(rtc_date_bcd), .rtc_time_bcd(rtc_time_bcd),
 		.clk_sys(clk_sys), .disc_area(disc_area), .disc_area_wr(disc_area_wr),
-		.cart_type(cart_type), .area_code(area_code), .pal(PAL), .fast(set_fast), .blur(set_blur),
+		.cart_type(cart_type), .area_code(area_code), .pal(PAL), .fast(set_fast), .multitap(set_mtap), .blur(set_blur),
 		.bob(set_bob), .padmap(set_padmap), .dz_en(set_dz), .usr_reset(usr_reset), .rtc(RTC), .cart_type_74(cart_type_74)
 `ifdef A6_DBG
 		, .dbg_layout(set_lay), .dbg_wcoff(set_wcoff), .dbg_flgoff(set_flgoff), .dbg_gap2(set_gap2)
@@ -307,13 +311,17 @@ module saturn_top #(
 	wire [15:0] joy1, joy2;
 	pk_pad ipad (.clk_sys(clk_sys), .keys_74(cont1_key), .map(set_padmap), .joy1(joy1));
 	pk_pad ipad2 (.clk_sys(clk_sys), .keys_74(cont2_key), .map(set_padmap), .joy1(joy2));   // (controller 2: port 2)
-	reg  [1:0] joy2_on_s = 2'b00;          // (quasi-static: a 2-flop synchroniser, false path to its first stage)
-	always @(posedge clk_sys) joy2_on_s <= {joy2_on_s[0], cont2_on};
-	wire       joy2_on = joy2_on_s[1];
+	wire [15:0] joy3, joy4;
+	pk_pad ipad3 (.clk_sys(clk_sys), .keys_74(cont3_key), .map(set_padmap), .joy1(joy3));
+	pk_pad ipad4 (.clk_sys(clk_sys), .keys_74(cont4_key), .map(set_padmap), .joy1(joy4));
+	reg  [5:0] joy_on_s = 6'd0;            // (quasi-static: 2-flop synchronisers, false path to their first stages)
+	always @(posedge clk_sys) joy_on_s <= {joy_on_s[2:0], cont4_on, cont3_on, cont2_on};
+	wire       joy2_on = joy_on_s[3], joy3_on = joy_on_s[4], joy4_on = joy_on_s[5];
 	HPS2PAD PAD (
 		.PDR1I(SMPC_PDR1I), .PDR1O(SMPC_PDR1O), .DDR1(SMPC_DDR1),
 		.PDR2I(SMPC_PDR2I), .PDR2O(SMPC_PDR2O), .DDR2(SMPC_DDR2),
-		.JOY1(joy1), .JOY2(joy2), .JOY2_ON(joy2_on)
+		.CLK(clk_sys), .MTAP(set_mtap),
+		.JOY1(joy1), .JOY2(joy2), .JOY2_ON(joy2_on), .JOY3(joy3), .JOY3_ON(joy3_on), .JOY4(joy4), .JOY4_ON(joy4_on)
 	);
 
 	// ============================================================================================== SDRAM (sdram1, emu)
