@@ -507,6 +507,8 @@ saturn_top #(.ARB_LEAN(ARB_LEAN)) isat (
     .dsr_err          ( target_dataslot_err ),
     .boot_done        ( boot_done ),
     .cont1_key        ( cont1_key[15:0] ),
+    .cont2_key        ( cont2_key[15:0] ),
+    .cont2_on         ( cont2_key[31:28] != 4'd0 ),   // (APF: [31:28] the controller type, 0 = none)
 
     .cram0_a          ( cram0_a ),
     .cram0_dq_out     ( cram0_dq_out ),

@@ -53,6 +53,8 @@ module saturn_top #(
 	input  wire [ 2:0] dsr_err,
 	output wire        boot_done,
 	input  wire [15:0] cont1_key,
+	input  wire [15:0] cont2_key,          // APF controller 2 (a second Dock controller): the pad on port 2
+	input  wire        cont2_on,           // ... connected (clk_74a, quasi-static)
 
 	// PSRAM 0 (cram0)
 	output wire [21:16] cram0_a,
@@ -302,12 +304,16 @@ module saturn_top #(
 	);
 
 	// ============================================================================================== pad (port 1)
-	wire [15:0] joy1;
+	wire [15:0] joy1, joy2;
 	pk_pad ipad (.clk_sys(clk_sys), .keys_74(cont1_key), .map(set_padmap), .joy1(joy1));
+	pk_pad ipad2 (.clk_sys(clk_sys), .keys_74(cont2_key), .map(set_padmap), .joy1(joy2));   // (controller 2: port 2)
+	reg  [1:0] joy2_on_s = 2'b00;          // (quasi-static: a 2-flop synchroniser, false path to its first stage)
+	always @(posedge clk_sys) joy2_on_s <= {joy2_on_s[0], cont2_on};
+	wire       joy2_on = joy2_on_s[1];
 	HPS2PAD PAD (
 		.PDR1I(SMPC_PDR1I), .PDR1O(SMPC_PDR1O), .DDR1(SMPC_DDR1),
 		.PDR2I(SMPC_PDR2I), .PDR2O(SMPC_PDR2O), .DDR2(SMPC_DDR2),
-		.JOY1(joy1)
+		.JOY1(joy1), .JOY2(joy2), .JOY2_ON(joy2_on)
 	);
 
 	// ============================================================================================== SDRAM (sdram1, emu)
