@@ -27,6 +27,11 @@ direct-color sprite types 0–7, two RGB colors and no sprite window or forced M
 keep their checker coverage. Mesh blending needs extra reads and can slow drawing. Select **Original** if
 effects or frame pacing look wrong. See [video tests](tools/video-tests/README.md) for the simulation suite.
 
+With **Mesh over RGB**, consecutive horizontal reads can share a four-word PSRAM burst. A byte or
+word write invalidates that word. The draw buffer and CPU share this read-ahead path, even on a
+scene without mesh. Sparse reads can take longer. Leaving the mode or switching buffers discards
+the saved words. Both other transparency settings use the original single-word draw reads.
+
 ## Licenses
 
 This repository is distributed under the GNU General Public License, version 3 or (at your option) any later

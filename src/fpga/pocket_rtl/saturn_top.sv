@@ -395,6 +395,7 @@ module saturn_top #(
 	// ============================================================================================== VDP1 frame buffers
 	wire fb_overflow;
 	vdp1fb_ext #(.PS_BWC(1'b1)) ifb (
+		.mesh_fetch(&set_transparency),
 		.clk_sys(clk_sys), .clk_ram(clk_ram), .rst(por_ram),
 		.FB_SEL(VDP1_FB_SEL), .FBD_A(VDP1_FBD_A), .FBD_D(VDP1_FBD_D), .FBD_WE(VDP1_FBD_WE), .FBD_RD(VDP1_FBD_RD),
 		.FBD_Q(VDP1_FBD_Q), .FB_RDY(VDP1_FB_RDY), .FBV_A(VDP1_FBV_A), .FBV_Q(VDP1_FBV_Q), .FBE_WE(VDP1_FBE_WE),

@@ -20,6 +20,13 @@ temporary directory.
   independent reference arithmetic and sprite decoding.
 - `vdp1` runs synthetic command lists, compares control traces with stock and
   checks for stale mesh writes during bursts, frame swaps and format changes.
+- `fetch` drives synthetic draw, CPU, display and erase requests through the
+  actual queues and PHY. A pin-level model checks every reply and audits both
+  memories. The original RTL and the disabled path must reproduce
+  [the baseline](fetch/stock.csv), including cycle counts. With read-ahead
+  enabled, two runs of 2,816 adjacent and 1,408 scattered read/write pairs
+  took 22,754 and 20,125 system clocks, respectively. The original took
+  40,236 and 20,119. These include draining and scripted refresh stalls.
 - `origin` checks the real VDP2 sprite decode, priority and color pipeline for
   tag alignment with RGB, using synthetic palette and background inputs.
 

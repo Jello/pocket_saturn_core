@@ -139,5 +139,9 @@ if __name__ == '__main__':
         Path('stock.sv').write_text(old.replace('module av_video ', 'module av_video_stock ', 1))
     elif test in ('stock', 'vdp1'):
         vdp1(test == 'stock')
+    elif test == 'fetch':
+        top = re.sub(r'\s+', '', (RTL / 'pocket_rtl/saturn_top.sv').read_text())
+        assert top.count('.mesh_fetch(&set_transparency),') == 1
+        Path('original.sv').write_text(source('src/fpga/glue/vdp1fb_ext.sv', True))
     else:
         {'color': color, 'settings': settings, 'origin': origin}[test]()

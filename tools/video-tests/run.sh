@@ -32,6 +32,8 @@ simulate() {
     local -a flags=(--binary --timing -j 2)
     case "$test" in
         settings) settings ;;
+        fetch)
+            python3 -B "$here/fetch/check.py" "$rtl" --original original.sv ;;
         display)
             verilator "${flags[@]}" --top-module tb_blend -DA6_DBG -DA7_FIX -DA7D_VSIG -DA8_TRIM \
                 stock.sv "$rtl/glue/av_video.sv" "$here/tb_blend.sv"
@@ -58,10 +60,10 @@ simulate() {
 }
 
 case ${1:-all} in
-    all) tests=(settings display color stock vdp1 origin) ;;
+    all) tests=(settings display color stock vdp1 origin fetch) ;;
     vdp1) tests=(stock vdp1) ;;
-    settings|display|color|origin) tests=("$1") ;;
-    *) echo "Usage: $0 [settings|display|color|vdp1|origin]" >&2; exit 2 ;;
+    settings|display|color|origin|fetch) tests=("$1") ;;
+    *) echo "Usage: $0 [settings|display|color|vdp1|origin|fetch]" >&2; exit 2 ;;
 esac
 for test in "${tests[@]}"; do
     echo "Running $test"

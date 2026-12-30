@@ -40,6 +40,21 @@ set tests {
     {bypass {*|ivid|early_rgb[*]} {*|ivid|widen|*}}
     {enable {*|ivid|early_de} {*|ivid|widen|*}}
     {windowpipe {*|ivid|widen|*} {*|ivid|widen|*}}
+    {ramctl0 {*|iset|transparency[0]} {*|ifb|ahead_enable}}
+    {ramctl1 {*|iset|transparency[1]} {*|ifb|ahead_enable}}
+    {fetchflush {*|ifb|ahead_enable} {*|ifb|ahead_valid[*]}}
+    {fetchstride {*|ifb|ahead_prev[*]} {*|ifb|ahead_history[*]}}
+    {fetchdir {*|ifb|ahead_reverse} {*|ifb|ahead_new[*]}}
+    {fetchstart {*|ifb|ahead_new[*]} {*|ifb|ahead_base[*]}}
+    {fetchgroup {*|ifb|ahead_line[*]} {*|ifb|rd_pend}}
+    {fetchlane {*|ifb|ahead_base[*]} {*|ifb|rd_pend}}
+    {fetchhit {*|ifb|ahead_valid[*]} {*|ifb|FBD_Q[*]}}
+    {fetchbeat {*|ifb|ahead_read[*]} {*|ifb|FBD_Q[*]}}
+    {fetchtarget {*|ifb|ahead_target[*]} {*|ifb|FBD_Q[*]}}
+    {fetchdata {*|ifb|*ahead_words*|*|dataout_reg[*]} {*|ifb|FBD_Q[*]}}
+    {fetchqueue {*|ifb|ahead_valid[*]} {*|ifb|*|rv}}
+    {fetchsize {*|ifb|ahead_history[*]} {*|ifb|*|rlen[*]}}
+    {fetchaddr {*|ifb|ahead_new[*]} {*|ifb|*|raddr[*]}}
 }
 set corners 0
 foreach_in_collection condition [get_available_operating_conditions] {
@@ -59,7 +74,7 @@ foreach_in_collection condition [get_available_operating_conditions] {
                 set t [get_clock_info -name [get_path_info -to_clock $path]]
                 puts "VIDEO_PATH $corner $check $label $slack $f -> $t"
                 if {$slack<0} {error "Failed $label $check path"}
-                if {[string match field* $label] != ($f ne $t)} {error "Unexpected domain $f -> $t"}
+                if {([string match field* $label] || [string match ramctl* $label]) != ($f ne $t)} {error "Unexpected domain $f -> $t"}
             }
         }
     }
