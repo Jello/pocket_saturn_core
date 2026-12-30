@@ -24,7 +24,7 @@ module tb_origin;
     bit [15:0] word_in;
     bit [7:0] screens;
     wire [7:0] b, g, r;
-    wire dclk, hbl_n;
+    wire dclk, hbl_n, vbl_n;
     wire [1:0] origin;
     VDP2Regs_t cfg;
 
@@ -33,7 +33,7 @@ module tb_origin;
         .DI('0), .CS_N(1), .AD_N(1), .DTEN_N(1), .REQ_N(1), .EXLAT_N(1),
         .RA0_Q('0), .RA1_Q('0), .RB0_Q('0), .RB1_Q('0), .PAL(0), .DBG_EXT('0),
         .SCRN_EN(screens), .FB_HIGH(high), .FBDI(word_in),
-        .DCLK(dclk), .HBL_N(hbl_n), .DOT_ORIGIN(origin), .B(b), .G(g), .R(r)
+        .DCLK(dclk), .HBL_N(hbl_n), .VBL_N(vbl_n), .DOT_ORIGIN(origin), .B(b), .G(g), .R(r)
     );
 
     // Sample immediately before the DCLK edge, like the Pocket scanout.
@@ -51,6 +51,17 @@ module tb_origin;
             end
             clk = 1; #1; clk = 0; #1;
         end while (!strobe);
+    endtask
+
+    // The sorter may use DISP or the vertical-blank latch DISP_INT.
+    // Let the counters reach blank and allow one rising dot enable at
+    // either dot rate before testing winners. Neither latch is forced.
+    task automatic enable_display;
+        cfg.TVMD.DISP = 1;
+        do dot(); while (vbl_n);
+        repeat (2) dot();
+        if (dut.DISP !== 1'b1 || dut.DISP_INT !== 1'b1)
+            $fatal(1,"display did not latch in vertical blank");
     endtask
 
     // At input event n the sprite word is decoded. Sort, first color and
@@ -105,7 +116,7 @@ module tb_origin;
         force dut.HB_INT = 0;
         repeat (8) begin clk = 1; #1; clk = 0; #1; end
         rst_n = 1;
-        cfg.TVMD.DISP = 1;
+        enable_display();
         cfg.PRISA = 16'h0505;
         cfg.PRISB = 16'h0505;
         cfg.PRISC = 16'h0505;
@@ -135,7 +146,8 @@ module tb_origin;
         cfg.TVMD.DISP = 0;
         repeat (8) dot();
         if (sample_out !== {2'b00,BACK}) $fatal(1,"forced back color");
-        cfg.TVMD.DISP = 1;
+        if (dut.DISP_INT !== 1'b0) $fatal(1,"display did not disable");
+        enable_display();
         release dut.HB_INT;
         repeat (3000) begin
             dot();
@@ -159,5 +171,6 @@ module tb_origin;
                  checked,blended,blanks);
         $finish;
     end
-    initial begin #2000000; $fatal(1,"VDP2 timeout"); end
+    // Allow two full NTSC fields for the two display enables plus the matrix.
+    initial begin #7000000; $fatal(1,"VDP2 timeout"); end
 endmodule
