@@ -155,6 +155,9 @@ module pk_settings (
 `ifdef A6_DBG
 	// (A6) {layout [24:23], wcoff [22], flgoff [21], gap2 [20], then the bits above at [19:0]}
 	localparam [29:0] S_INIT = {1'b0, 2'd0, 2'd0, 2'd0, 1'b0, FLG_OFF0, 1'b0, 1'b0, 3'd7, 3'd0, 1'b0, 1'b0, 1'b0, 2'd0, 4'h0, 3'd0, 1'b0};   // (A7: FLG_OFF0)
+	// Keep the asynchronous levels in two flip-flops per bit. A wide bank can otherwise
+	// become altshift_taps RAM, losing the stage boundary named by core_constraints.sdc.
+	(* preserve *)
 	reg [29:0] s0 = S_INIT, s1 = S_INIT;
 	always @(posedge clk_sys) begin
 		s0 <= {r_soft, r_alpha, r_blend, r_lay, r_wcoff, r_flgoff, r_gap2, r_rst[16], r_region, r_cart, r_fast, r_blur, r_bob, r_pad, r_aarea, r_acart, r_dz};
@@ -173,6 +176,9 @@ module pk_settings (
 `endif
 `else
 	localparam [24:0] S_INIT = {1'b0, 2'd0, 2'd0, 1'b0, 3'd7, 3'd0, 1'b0, 1'b0, 1'b0, 2'd0, 4'h0, 3'd0, 1'b0};
+	// Keep the asynchronous levels in two flip-flops per bit. A wide bank can otherwise
+	// become altshift_taps RAM, losing the stage boundary named by core_constraints.sdc.
+	(* preserve *)
 	reg [24:0] s0 = S_INIT, s1 = S_INIT;
 	always @(posedge clk_sys) begin
 		s0 <= {r_soft, r_alpha, r_blend, r_rst[16], r_region, r_cart, r_fast, r_blur, r_bob, r_pad, r_aarea, r_acart, r_dz};

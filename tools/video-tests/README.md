@@ -29,3 +29,9 @@ After routing with Quartus, check the full timing report. To check individual
 paths, run `quartus_sta -t /absolute/path/to/tools/video-tests/verify_video.tcl`
 from `src/fpga` in a copy of the routed project. The script checks both setup
 and hold at four operating conditions with the existing constraints.
+
+The five new setting bits must use the two flip-flop stages in `pk_settings`.
+Quartus 25.1 inferred `altshift_taps` RAM for part of the wider bank without
+`preserve`. In that case the bridge checks cannot find the intended registers.
+Check that `pk_settings:iset|altshift_taps:s0` is absent from `ap_core.map.rpt`.
+Do not add a timing exception for a RAM input.
