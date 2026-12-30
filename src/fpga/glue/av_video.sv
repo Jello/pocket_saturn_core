@@ -67,6 +67,9 @@ module av_video #(
     input  wire [1:0]  hres,                 // [1] hi-res, [0] 352 / 704
     input  wire [1:0]  vres,                 // 0 224, 1 240, 2 256 lines
     input  wire        pal,
+    input  wire        soft_mesh,            // soften type C sprite/background checkers (640/704)
+    input  wire [1:0]  dot_origin,           // {high-res type C, sprite won}, aligned with r/g/b
+    input  wire [1:0]  blend_low,            // 0 off, 1 interpolate, 3 blend both copies (320/352 only)
     input  wire        bob,                  // setting: interlaced fields as progressive frames
 `ifdef A6_DBG
     input  wire        ovl_on,               // (A6, clk_sys) debug squares on
@@ -84,6 +87,7 @@ module av_video #(
 );
     // ---------------------------------------------------------------- clk_sys: dots and sync edges as events
     reg [23:0] s_pix = 24'd0;
+    reg [1:0] s_origin = 2'b00;
     reg        s_hact = 1'b0, s_vact = 1'b0, s_dbl = 1'b0, s_tog = 1'b0;
     reg        s_hs_tog = 1'b0, s_vs_tog = 1'b0, p_hs_n = 1'b1, p_vs_n = 1'b1;
     reg        s_fld = 1'b0, s_il = 1'b0, s_pal = 1'b0, s_wide = 1'b0;
@@ -92,6 +96,7 @@ module av_video #(
         p_hs_n <= hs_n;
         p_vs_n <= vs_n;
         if (dclk) begin
+            s_origin <= dot_origin;
             s_pix  <= (hbl_n & vbl_n) ? {r, g, b} : 24'd0;
             s_hact <= hbl_n;
             s_vact <= vbl_n;
@@ -154,6 +159,64 @@ module av_video #(
     // after a mode change, VS mid-line in interlaced field 0)
     wire       de_n   = win & s_hact & ~vs_ev;
     wire       emit   = de_n & (newdot | rep) & (pc != maxpx);
+
+    // The low-resolution path sends two samples per dot. Average only
+    // original neighbors. Never feed a filtered value into the next pair.
+    // The setting arrives from clk_sys, related to clk_pix by the same PLL.
+    reg [1:0] blend_field = 2'b00;
+    reg [23:0] prev_dot = 24'd0;
+    reg prev_ok = 1'b0;
+    // A mesh candidate contains four original dots with alternating
+    // source layers and repeating RGB555 colors. Store two adjacent
+    // comparisons to recognize ABAB without delaying video. Only the
+    // final dot is replaced, and the next test still sees raw colors.
+    reg soft_field = 1'b0, prev_valid = 1'b0, prev_sprite = 1'b0;
+    reg prev_pair = 1'b0, prev_aba = 1'b0;
+    reg [14:0] two_back = 15'd0;
+    wire [14:0] color_now = {s_pix[23:19], s_pix[15:11], s_pix[7:3]};
+    wire [14:0] color_prev = {prev_dot[23:19], prev_dot[15:11], prev_dot[7:3]};
+    wire eligible = !s_dbl && s_origin[1] && emit && s_vact && !hs_ev;
+    wire alt_pair = eligible && prev_valid && (s_origin[0] != prev_sprite)
+                    && (color_now != color_prev);
+    wire aba = alt_pair && prev_pair && (color_now == two_back);
+    wire soften = soft_field && newdot && aba && prev_aba;
+    always @(posedge clk_pix) begin
+        if (vs_ev) begin
+            blend_field <= blend_low;
+            soft_field <= soft_mesh;
+        end
+        if (!de_n || !s_vact || hs_ev || s_dbl) begin
+            prev_valid <= 1'b0;
+            prev_pair <= 1'b0;
+            prev_aba <= 1'b0;
+        end else if (newdot) begin
+            prev_valid <= eligible;
+            prev_sprite <= s_origin[0];
+            prev_pair <= alt_pair;
+            prev_aba <= aba;
+            two_back <= color_prev;
+        end
+        if (newdot) prev_dot <= s_pix;
+        if (!de_n || !s_vact || !s_dbl || hs_ev)
+            prev_ok <= 1'b0;
+        else if (newdot) begin
+            prev_ok <= emit;
+        end
+    end
+
+    function automatic [7:0] dot_mean(input [7:0] a, input [7:0] b);
+        reg [8:0] sum;
+        begin
+            sum = {1'b0, a} + {1'b0, b} + 9'd1;
+            dot_mean = sum[8:1];
+        end
+    endfunction
+    wire [23:0] midpoint = {dot_mean(prev_dot[23:16], s_pix[23:16]),
+                            dot_mean(prev_dot[15:8],  s_pix[15:8]),
+                            dot_mean(prev_dot[7:0],   s_pix[7:0])};
+    wire use_pair = blend_field[0] && emit && s_dbl && s_vact && !hs_ev;
+    wire use_midpoint = use_pair && newdot && prev_ok;
+    wire repeat_midpoint = use_pair && !newdot && rep && blend_field[1];
 `ifdef A6_DBG
     // (A6) debug squares (header): the overlay colour of the pixel registered now (pc), 2-bit levels per channel
     reg        on_s0 = 1'b0, on_s1 = 1'b0, disp_s0 = 1'b0, disp_s1 = 1'b0;
@@ -247,7 +310,9 @@ module av_video #(
             video_rgb <= {20'd0, LASTF[0] & s_il & s_fld, s_il & s_fld, s_il, 1'b0};
 `endif
         else if (de_n)
-            video_rgb <= s_pix;
+            // Mode 3 repeats the first sample of this dot. The existing
+            // output register already holds it. Mode 1 repeats raw RGB.
+            video_rgb <= (use_midpoint || soften) ? midpoint : repeat_midpoint ? video_rgb : s_pix;
 `ifdef A7D_VSIG
         else if (video_de || de_d2) begin                        // (A7d) the slot word on two clocks
 `else
