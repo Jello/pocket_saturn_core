@@ -14,7 +14,7 @@ set tests {
     {bridge4 {*|iset|s0[29]} {*|iset|s1[29]}}
     {field0 {*|iset|blend_low[0]} {*|ivid|blend_field[0]}}
     {field1 {*|iset|blend_low[1]} {*|ivid|blend_field[1]}}
-    {pixel {*|ivid|prev_dot[*]} {*|ivid|video_rgb[*]}}
+    {pixel {*|ivid|prev_dot[*]} {*|ivid|early_rgb[*]}}
     {precise {*|iset|transparency[0]} {*|VDP1|DRAW_PRECISE}}
     {mesh {*|iset|transparency[1]} {*|VDP1|DRAW_MESH}}
     {spritemode {*|VDP2|DIRECT_RGB} {*|VDP1|DRAW_PRECISE}}
@@ -31,8 +31,15 @@ set tests {
     {originout {*|VDP2|ORIGIN_CALC[*]} {*|VDP2|DOT_ORIGIN[*]}}
     {originin {*|VDP2|DOT_ORIGIN[*]} {*|ivid|s_origin[*]}}
     {fieldorigin {*|ivid|s_origin[0]} {*|ivid|prev_sprite}}
-    {fieldrgb {*|ivid|s_origin[*]} {*|ivid|video_rgb[*]}}
-    {abab {*|ivid|prev_aba} {*|ivid|video_rgb[*]}}
+    {fieldrgb {*|ivid|s_origin[*]} {*|ivid|region_hit}}
+    {abab {*|ivid|prev_aba} {*|ivid|region_hit}}
+    {average {*|ivid|prev_dot[*]} {*|ivid|region_color[*]}}
+    {window {*|ivid|region_hit} {*|ivid|widen|*}}
+    {endpoint {*|ivid|region_sprite} {*|ivid|widen|*}}
+    {meanout {*|ivid|region_color[*]} {*|ivid|widen|*}}
+    {bypass {*|ivid|early_rgb[*]} {*|ivid|widen|*}}
+    {enable {*|ivid|early_de} {*|ivid|widen|*}}
+    {windowpipe {*|ivid|widen|*} {*|ivid|widen|*}}
 }
 set corners 0
 foreach_in_collection condition [get_available_operating_conditions] {

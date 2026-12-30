@@ -17,7 +17,10 @@ All three settings default to the original behavior. Try one change at a time wi
 
 The two output filters latch at a field boundary and leave framebuffer data unchanged. The high-resolution
 filter is limited to 8-bit VDP1 mode 1 and VDP2 sprite type C with direct color and the sprite window disabled.
-It can miss short runs or affect matching artwork. It cannot recover hidden colors.
+For each four-dot match, it averages the last two colors and applies that average to the middle two dots
+and the endpoint where the sprite won. Overlapping dots keep the earliest average. It can miss short runs
+or affect matching artwork. It cannot recover hidden colors. The video output, including sync and overlays,
+has a fixed seven-pixel-clock delay in all settings.
 
 The transparency choices change the VDP1 framebuffer, which games can read. They require 16-bit mode 0,
 direct-color sprite types 0–7, two RGB colors and no sprite window or forced MSB. Palette and empty targets

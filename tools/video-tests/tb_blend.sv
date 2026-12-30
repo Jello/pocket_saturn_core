@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
 // Compare each output against the released core. Derive the expected blend
 // from the stock *emitted pixels*, without using the DUT's internal state.
 `default_nettype none
@@ -18,6 +17,12 @@ module tb_blend;
         .video_de(d0), .video_skip(s0), .video_vs(v0), .video_hs(h0), .*);
     av_video dut (.video_rgb(raw), .video_rgb_ov(overlay),
         .video_de(de), .video_skip(skip), .video_vs(vs), .video_hs(hs), .*);
+
+    localparam integer DOTS = 4, N = DOTS*2-1;
+    bit [3:0] ctrl[8];
+    bit marked[8], square[8], event_now;
+    bit [23:0] rgb[8], over[8];
+    int marked_dots, revisited, words;
 
     // Both rising edges coincide every second system clock.
     always #2 clk_sys = ~clk_sys;
@@ -63,8 +68,6 @@ module tb_blend;
     bit colors_match, layers_match, supported, different;
     always @(posedge clk_pix) begin
         #1;
-        if ({vs, hs, de, skip} !== {v0, h0, d0, s0})
-            $fatal(1, "Timing mismatch at t=%0t", $time);
         if (v0) begin
             mode = blend_low;
             soften_on = soft_mesh;
@@ -72,6 +75,7 @@ module tb_blend;
             if (ref_rgb !== {21'd0, interlace & ~bob & field, interlace & ~bob, 1'b0})
                 $fatal(1, "Unexpected VS feature word");
         end
+        event_now = 0;
         expected = ref_rgb;
         if (!d0) begin
             if (last_de && !v0) begin
@@ -119,6 +123,7 @@ module tb_blend;
                             for (int c = 0; c < 24; c += 8)
                                 expected[c+:8] = mean(ref_rgb[c+:8], history[0][c+:8]);
                             filtered[hres]++;
+                            event_now = 1;
                             pass_type++;
                         end else bypass_disabled++;
                     end else if (soften_on) begin
@@ -137,9 +142,40 @@ module tb_blend;
         // The release's overlay mask tells us when to retain its square,
         // including the rare case where its colour matches the source.
         if (stock.ov_sq) overlays++;
-        if (raw !== expected || overlay !== (stock.ov_sq ? ref_ov : expected))
-            $fatal(1, "Frame %0d y=%0d dot=%0d out=%0d mode=%0d hres=%0d de/skip=%b%b stock=%h expect=%h got=%h ov=%h",
-                   frames, line, x, pos, mode, hres, d0, s0, ref_rgb, expected, raw, overlay);
+        // Reconstruct the field from stock pixels, then mark the union
+        // of eligible windows. A dot keeps the first average that covers it.
+        for (int n=7; n>0; --n) begin
+            ctrl[n]=ctrl[n-1];
+            rgb[n]=rgb[n-1];
+            over[n]=over[n-1];
+            square[n]=square[n-1];
+            marked[n]=marked[n-1];
+        end
+        ctrl[0]={v0,h0,d0,s0};
+        // A matching fourth dot may be the protected background end.
+        rgb[0]=event_now ? ref_rgb : expected;
+        square[0]=stock.ov_sq;
+        over[0]=ref_ov;
+        marked[0]=0;
+        if (event_now) begin
+            for (int n=0; n<7; n++)
+                if (ctrl[n] !== {3'b001,n[0]})
+                    $fatal(1, "Unexpected high-resolution cadence %0d %b",n,ctrl[n]);
+            for (int n=0; n<DOTS; n++) begin
+                if ((n==0 || n==3) && !src[6-2*n]) continue;
+                if (marked[n*2]) revisited++;
+                else begin
+                    rgb[n*2]=expected;
+                    marked[n*2]=1;
+                    marked_dots++;
+                end
+            end
+        end
+        if ({vs,hs,de,skip} !== ctrl[N] || raw !== rgb[N] ||
+            overlay !== (square[N] ? over[N] : rgb[N]))
+            $fatal(1, "Word %0d: expected %h/%h got %h/%h with %0d clocks",words,
+                   ctrl[N], rgb[N], {vs,hs,de,skip}, raw, N);
+        words++;
         last_de = d0;
     end
 
@@ -226,6 +262,10 @@ module tb_blend;
         $display("PASS %0d fields, %0d lines, %0d pixels, %0d skipped clocks, all 8 scaler slots", frames, lines, pixels, skipped);
         $display("PASS %0d first dots, %0d padded pixels, %0d overlay clocks, %0d transition lines clipped", firsts, padded, overlays, clipped);
         $display("PASS changed pixels for modes 0/1/2/3 = %0d/%0d/%0d/%0d", changed[0], changed[1], changed[2], changed[3]);
+        if (marked_dots < 100 || revisited < 100)
+            $fatal(1, "Missing coverage");
+        $display("PASS %0d-dot detector, %0d clocks, %0d APF words, %0d marked dots and %0d overlap checks",
+                 DOTS,N,words,marked_dots,revisited);
         $finish;
     end
 endmodule

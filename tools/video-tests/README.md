@@ -12,7 +12,8 @@ temporary directory.
 
 - `settings` checks menu addresses, defaults, wiring and register writes across
   both clocks against all previous outputs, including multitap.
-- `display` compares timing and pixels with the original scanout. It exercises
+- `display` compares the original scanout with a seven-clock delay and checks
+  overlapping windows against a model using the stock RGB values. It exercises
   low-res smoothing and all 256 four-dot tag patterns for high-res type C
   softening, including mode changes, blanking, weave and bob.
 - `color` checks the actual RGB calculation and direct-color gate against
